@@ -1,4 +1,4 @@
-const CACHE = 'berry-v8';
+const CACHE = 'berry-v9';
 const SHELL = [
   './',
   './index.html',
