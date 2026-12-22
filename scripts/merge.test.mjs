@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { merge, restore } from "../berry/merge.js";
+import { merge, restore, addBack } from "../berry/merge.js";
 
 const NOW = Date.parse("2026-11-01T12:00:00Z");
 const e = (id, name = id) => ({ id, name, cals: 100, portions: 1, slot: "Lunch" });
@@ -50,4 +50,17 @@ test("tombstones expire after 180 days", () => {
   const old = new Date(NOW - 181 * 86400000).toISOString();
   const s = snap("2026-11-01T10:00:00Z", { meta: { changedAt: "2026-11-01T10:00:00Z", tomb: { x: { at: old, kind: "entry", item: e("x") } } } });
   assert.deepEqual(merge(s, s, NOW).meta.tomb, {});
+});
+
+test("a restored backup brings deleted records back, keeps later ones, and survives the next sync", () => {
+  const log = (...ids) => ({ d: { entries: ids.map((i) => e(i)) } });
+  const file = { berryType: "backup", profile: { name: "J" }, targets: { cals: 1500 }, plan: { note: "n" }, foods: [e("f1")], meals: [], log: log("e1") };
+  const tomb = Object.fromEntries([["e1", "entry"], ["f1", "food"]].map(([id, kind]) => [id, { at: "2026-11-01T10:00:00Z", kind, day: "d", item: e(id) }]));
+  const now = snap("2026-11-01T10:00:00Z", { log: log("e2"), meta: { changedAt: "2026-11-01T10:00:00Z", tomb } });
+  const restored = addBack(now, file, "2026-11-01T11:00:00Z");
+  const synced = merge(restored, now, NOW);
+  assert.deepEqual(synced.log.d.entries.map((x) => x.id), ["e1", "e2"]);
+  assert.deepEqual(synced.foods.map((x) => x.id), ["f1"]);
+  assert.equal(synced.targets.cals, 1500);
+  assert.equal(synced.plan.note, "n");
 });

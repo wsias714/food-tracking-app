@@ -2,7 +2,7 @@
   "name": "berry",
   "private": true,
   "scripts": {
-    "test": "node scripts/check.js && node --test scripts/merge.test.mjs",
+    "test": "node scripts/check.js && node --test scripts/*.test.mjs",
     "check": "npm test"
   }
 }

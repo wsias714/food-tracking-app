@@ -1584,7 +1584,7 @@ function SettingsScreen() {
 function exportBackup() {
   const payload = {
     berryType: 'backup', version: 1, exportedAt: new Date().toISOString(),
-    profile: state.profile, targets: state.targets, foods: state.foods, meals: state.meals, log: state.log
+    profile: state.profile, targets: state.targets, plan: state.plan, foods: state.foods, meals: state.meals, log: state.log
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -1622,10 +1622,9 @@ function routeImport(data) {
 }
 
 function importBackup(data) {
-  if (!confirm('Restore from this backup? This replaces all current data.')) return;
-  state.profile = data.profile; state.targets = data.targets; state.foods = data.foods || [];
-  state.meals = data.meals || []; state.log = data.log || {};
-  saveNow();
+  if (!confirm('Restore from this backup? It adds back what is in the file; anything logged since stays.')) return;
+  Object.assign(state, window.berrySync.addBack(state, data));
+  save();
   showToast('Backup restored');
   render();
 }

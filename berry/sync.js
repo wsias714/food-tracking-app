@@ -2,7 +2,7 @@
 // this module merges with the Dropbox copy on open, on return to the app and a few seconds after each change.
 // Runs as a module and talks to the app through its globals (state, saveNow, render, uiState).
 import { connected, read, write, list, remove, disconnect, startAuth } from "./dropbox.js";
-import { merge, restore, snapshot } from "./merge.js";
+import { merge, restore, addBack, snapshot } from "./merge.js";
 
 const FILE = "/data.json";
 const KEEP_BACKUPS = 5;
@@ -33,15 +33,14 @@ export async function syncNow() {
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const remote = await read(FILE);
-      let next = mine(), first = false;
+      const theirs = remote && JSON.parse(remote.text);
       if (remote) {
-        const theirs = JSON.parse(remote.text);
-        first = !localStorage.getItem("berry-synced-once");
-        if (first) await backup(JSON.stringify(mine()), true);
-        next = merge(mine(), theirs);
-        if (!same(next, theirs) && !first) await backup(remote.text, false);
+        if (!localStorage.getItem("berry-synced-once")) await backup(JSON.stringify(mine()), true);
+        else if (!same(merge(mine(), theirs), theirs)) await backup(remote.text, false);
       } else if (state.profile) await backup(JSON.stringify(mine()), true);
       else { status.text = "Nothing to sync yet"; return; }
+      // Merge only after the backup's wait on Dropbox, so anything logged during it is kept.
+      const next = remote ? merge(mine(), theirs) : mine();
       const changed = !same(next, mine());
       if (changed) { adopt(next); if (!uiState.sheet) render(); }
       if (!remote || !same(next, JSON.parse(remote.text))) {
@@ -62,7 +61,7 @@ const notify = () => { try { window.dispatchEvent(new Event("berry-sync")); } ca
 export const connect = startAuth;
 export const signOut = () => { disconnect(); status.text = ""; status.at = null; notify(); };
 
-window.berrySync = { syncNow, kick, status, connect, signOut, connected, restore };
+window.berrySync = { syncNow, kick, status, connect, signOut, connected, restore, addBack };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void syncNow(); });
 window.addEventListener("online", () => void syncNow());
 window.dispatchEvent(new Event("berry-sync-ready"));

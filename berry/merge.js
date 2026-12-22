@@ -68,6 +68,18 @@ export function restore(state, id, now = new Date().toISOString()) {
   return true;
 }
 
+/** Restore from a backup file: everything in it comes back (even if deleted since), anything logged since stays, and
+ *  the file's profile, targets and plan win. Returns the new snapshot. */
+export function addBack(state, data, now = new Date().toISOString()) {
+  const tomb = Object.assign({}, state.meta && state.meta.tomb);
+  const items = Object.values(data.log || {}).flatMap((d) => [...(d.entries || []), ...(d.activities || [])]);
+  for (const x of [...(data.foods || []), ...(data.meals || []), ...items]) {
+    const t = x && tomb[x.id];
+    if (t) tomb[x.id] = { at: now, kind: t.kind, day: t.day, gone: false };
+  }
+  return merge({ ...data, meta: { changedAt: now, tomb } }, snapshot(state), Date.parse(now));
+}
+
 export const snapshot = (s) => ({
   v: 1, profile: s.profile, targets: s.targets, plan: s.plan, foods: s.foods, meals: s.meals, log: s.log, meta: s.meta,
 });
