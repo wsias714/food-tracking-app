@@ -7,7 +7,7 @@ import { merge, restore, addBack, snapshot } from "./merge.js";
 const FILE = "/data.json";
 const KEEP_BACKUPS = 5;
 let busy = false, timer = null;
-export const status = { text: "", at: null, error: "" };
+export const status = { text: "", at: null, error: "", expired: false };
 
 const dayStamp = () => new Date().toISOString().slice(0, 10);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -33,6 +33,7 @@ export async function syncNow() {
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const remote = await read(FILE);
+      status.expired = false;
       const theirs = remote && JSON.parse(remote.text);
       if (remote) {
         if (!localStorage.getItem("berry-synced-once")) await backup(JSON.stringify(mine()), true);
@@ -50,7 +51,8 @@ export async function syncNow() {
       status.at = new Date(); status.text = ""; return;
     }
   } catch (e) {
-    status.error = e.scope ? "Dropbox needs permission to read files. Disconnect and connect again." : e.message;
+    if (e.auth) status.expired = true;
+    status.error = e.auth && !e.scope ? "Dropbox sign-in expired." : e.scope ? "Dropbox needs permission to read files. Disconnect and connect again." : e.message;
     status.text = navigator.onLine ? "Sync problem" : "Offline; changes are kept on this phone";
   } finally { busy = false; notify(); }
 }
@@ -59,7 +61,7 @@ export async function syncNow() {
 export function kick() { clearTimeout(timer); timer = setTimeout(() => void syncNow(), 4000); }
 const notify = () => { try { window.dispatchEvent(new Event("berry-sync")); } catch { /* ignore */ } };
 export const connect = startAuth;
-export const signOut = () => { disconnect(); status.text = ""; status.at = null; notify(); };
+export const signOut = () => { disconnect(); status.text = ""; status.error = ""; status.at = null; status.expired = false; notify(); };
 
 window.berrySync = { syncNow, kick, status, connect, signOut, connected, restore, addBack };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void syncNow(); });

@@ -1759,6 +1759,18 @@ function SetupWizard() {
 
 /* ============================= Boot ============================= */
 
+// Outside #app so it shows on every tab and survives re-renders.
+window.addEventListener('berry-sync', () => {
+  const bs = window.berrySync;
+  const show = !!(bs && bs.status.expired && bs.connected());
+  const old = $('#dbx-expired');
+  if (!show) { if (old) old.remove(); return; }
+  if (old) return;
+  document.body.prepend(el('div', { id:'dbx-expired', class:'banner', role:'alert', style:{ display:'flex', alignItems:'center', gap:'10px', maxWidth:'448px', margin:'calc(env(safe-area-inset-top,0px) + 8px) auto 4px', width:'calc(100% - 32px)' } },
+    el('span', { style:{ flex:'1' } }, 'Dropbox sign-in expired. Your food log is saved on this phone and will sync after you reconnect.'),
+    el('button', { class:'chip', onClick: () => bs.connect() }, 'Reconnect')));
+});
+
 render();
 
 if ('serviceWorker' in navigator) {

@@ -14,8 +14,11 @@ export function disconnect() { put(K.refresh, null); cached = { token: "", exp: 
 
 async function tokenRequest(params) {
   const r = await fetch("https://api.dropboxapi.com/oauth2/token", { method: "POST", body: new URLSearchParams({ client_id: DROPBOX_APP_KEY, ...params }) });
-  if (!r.ok) throw new Error("Dropbox sign-in failed (" + r.status + ")");
-  return r.json();
+  if (r.ok) return r.json();
+  const e = new Error("Dropbox sign-in failed (" + r.status + ")");
+  // revoked or refused login, as opposed to Dropbox being busy or down
+  e.auth = r.status === 401 || /invalid_grant|invalid_access_token|expired_access_token|invalid_client/.test(await r.text().catch(() => ""));
+  throw e;
 }
 
 export async function startAuth() {
@@ -72,6 +75,7 @@ async function api(host, path, arg, body) {
   const text = await r.text().catch(() => "");
   const e = new Error("Dropbox " + path + " failed (" + r.status + ")");
   e.status = r.status;
+  e.auth = r.status === 401;
   e.scope = /missing_scope/.test(text);
   e.conflict = r.status === 409 && /conflict/.test(text);
   e.notFound = r.status === 409 && /not_found/.test(text);

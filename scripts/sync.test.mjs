@@ -25,3 +25,18 @@ test("food logged while the sync waits on a backup is kept", async () => {
   assert.equal(status.error, "");
   for (const data of [state, uploaded]) assert.deepEqual(data.log.d.entries.map((x) => x.id), ["e1", "e2", "e3"]);
 });
+
+test("a revoked login is flagged for reconnect, a busy Dropbox is not, and the log is left alone", async () => {
+  const { syncNow, status } = await import("../berry/sync.js");
+  const before = JSON.stringify(state);
+  const reply = (code, body) => { globalThis.fetch = async () => new Response(body, { status: code }); };
+  // the dropbox module keeps the access token from the test above, so the first refusal comes from the API
+  reply(503, "busy");
+  await syncNow();
+  assert.equal(status.expired, false);
+  reply(401, '{"error_summary":"expired_access_token/"}');
+  await syncNow();
+  assert.equal(status.expired, true);
+  assert.equal(status.error, "Dropbox sign-in expired.");
+  assert.equal(JSON.stringify(state), before);
+});
