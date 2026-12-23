@@ -4,8 +4,8 @@
 
 ## 0. Context
 
-Berry is a calorie/nutrition tracking PWA for a single user (female, weight-loss goal,
-iron-deficiency management). It is a sibling app to the existing gym tracker in this repo:
+Berry is a calorie/nutrition tracking PWA for a single user (with a weight goal,
+iron tracking). It is a sibling app to the existing gym tracker in this repo:
 same architecture (single-file HTML PWA, localStorage, GitHub Pages), different design theme.
 
 **Deliverable: one file — `berry/index.html` — deployable on GitHub Pages with zero build step.**
@@ -68,12 +68,12 @@ All keys prefixed `berry:`. All dates local, format `YYYY-MM-DD`.
 {
   name: "…",
   sex: "female",
-  birthYear: 1993,
-  heightIn: 65,
-  goalWeightLb: 145,
+  birthYear: 1990,       // made-up example values
+  heightIn: 66,
+  goalWeightLb: 150,
   goalRateLbPerWk: 0.7,          // capped: see guardrails §7.4
   activityBase: 1.45,            // NEAT multiplier; covers housework, parenting,
-                                 // all-day walking, PT patient work 4–5 hr/wk.
+                                 // on-feet work.
                                  // Editable in Settings, default 1.45.
   createdAt: ISO
 }
@@ -114,7 +114,7 @@ All keys prefixed `berry:`. All dates local, format `YYYY-MM-DD`.
       name, cals, protein, carbs, fat, fiber, ironMg,   // SNAPSHOT at log time (edits to
       portions: 1                                        // library don't rewrite history)
     }],
-    weightLb: 156.2 | undefined,
+    weightLb: 160.0 | undefined,
     energyAM: 1|2|3 | undefined,      // 1 low, 2 ok, 3 good
     energyPM: 1|2|3 | undefined,
     activities: [{
