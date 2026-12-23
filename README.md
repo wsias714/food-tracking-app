@@ -27,5 +27,5 @@ Live: https://wsias714.github.io/food-tracking-app/berry/
 v1 shipped — see `BERRY_IMPLEMENTATION.md` §9 for the acceptance checklist.
 
 ## Coach workflow (receipts → fridge/plan)
-See `coach/` for the input template Julie fills out (or a receipt photo she
+See `coach/` for the input template the user fills out (or a receipt photo she
 sends) and the two output file schemas Claude should return.

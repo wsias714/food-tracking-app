@@ -1,12 +1,12 @@
 # Coach check-in — inputs & outputs
 
-Every 1–2 weeks, Julie runs a Berry "Coach check-in" (see app §4.5.7). This
+Every 1–2 weeks, the user runs a Berry "Coach check-in" (see app §4.5.7). This
 folder defines what she uploads to this Claude project and what Claude should
 hand back. The app's **only** intake mechanism is `Import Berry file` on the
 Fridge or Coach tab — it reads one JSON file at a time and routes it by its
 `"berryType"` field. Nothing else the app reads.
 
-## What Julie sends in
+## What the user sends in
 
 1. **`berry-backup-YYYY-MM-DD.json`** — from the app's "Export backup for
    Coach" button (Coach tab). Contains her `profile`, `targets`, `foods`,
@@ -30,16 +30,16 @@ Produce **up to two files**, matching the schemas in `coach/examples/`:
 - `store` must be exactly one of: `"Costco"`, `"Trader Joe's"`,
   `"Whole Foods"`, `"Other"`.
 - Nutrition numbers: look up per the serving size implied by the receipt
-  (or ask Julie for a serving size if it's ambiguous — a wrong serving size
+  (or ask the user for a serving size if it's ambiguous — a wrong serving size
   is worse than asking).
 - `ironMg`: include even when small — the app marks anything ≥2.0mg as
-  iron-rich (⚘) throughout the UI, which matters for Julie's iron tracking.
+  iron-rich (⚘) throughout the UI, which matters for the user's iron tracking.
 - The app **matches foods by exact name (case-insensitive)** to decide
-  update-vs-create. Reuse the exact name Julie already has in her library
+  update-vs-create. Reuse the exact name the user already has in her library
   when she's clearly restocking the same item (check her backup's `foods`
   array) — a near-duplicate name creates a second food instead of updating
   the first.
-- `meals` is optional — only include it if Julie described a new go-to
+- `meals` is optional — only include it if the user described a new go-to
   plate. Each item needs either a `foodName` that already exists in her
   library/backup, or an embedded `food: {...}` object (see example) if it's
   brand new — otherwise the app skips that item and reports it missing.
@@ -56,14 +56,14 @@ Produce **up to two files**, matching the schemas in `coach/examples/`:
 - `weeklyFocus`: 1–3 short bullets, concrete actions, not general advice.
 - If her trailing-14-day trend loss exceeds ~1% of body weight/week for two
   consecutive weeks, say so explicitly in `note` — the app also flags this
-  internally, but the note should acknowledge it in Julie's voice, not just
+  internally, but the note should acknowledge it in the user's voice, not just
   rely on the in-app banner.
 - Never suggest anything that would show as red or read as scolding in the
   app — Berry's whole tone is gentle (see `BERRY_IMPLEMENTATION.md` §7.4).
 
 ## File naming
 Return files named exactly `fridge.json` and `plan.json` (no dates in the
-filename needed — Julie imports and discards). If only one is warranted this
+filename needed — the user imports and discards). If only one is warranted this
 cycle (e.g. no new groceries), just send `plan.json`.
 
 ## Reference

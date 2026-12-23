@@ -3,7 +3,7 @@
 Notes for Claude Code sessions in this repo. New-app checklist: `~/Projects/APPS.md`. Reference entry: `~/Projects/obligations/reference/apps.md`.
 
 ## Project
-Berry: single-file offline-first nutrition PWA (`berry/index.html`, inline CSS/JS, no build step), in daily use by Julie. Public repo. Also `coach/` templates for the periodic coach check-in.
+Berry: single-file offline-first nutrition PWA (`berry/index.html`, inline CSS/JS, no build step), in daily use by one person. Public repo: never name them here. Also `coach/` templates for the periodic coach check-in.
 
 ## Deploy
 GitHub Pages from the `master` branch root: **every push to `master` publishes**. Work on a branch, run `npm run check`, then merge. Live: wsias714.github.io/food-tracking-app/berry/
