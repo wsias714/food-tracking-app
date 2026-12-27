@@ -6,7 +6,7 @@ import { merge, restore, addBack, snapshot } from "./merge.js";
 
 const FILE = "/data.json";
 const KEEP_BACKUPS = 5;
-let busy = false, timer = null;
+let busy = false, again = false, timer = null;
 export const status = { text: "", at: null, error: "", expired: false };
 
 const dayStamp = () => new Date().toISOString().slice(0, 10);
@@ -28,7 +28,8 @@ async function backup(text, first) {
 }
 
 export async function syncNow() {
-  if (busy || !connected()) return;
+  if (!connected()) return;
+  if (busy) { again = true; return; }   // something changed while this one was on its way: go again after it
   busy = true; status.text = "Syncing…"; status.error = ""; notify();
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -54,7 +55,10 @@ export async function syncNow() {
     if (e.auth) status.expired = true;
     status.error = e.auth && !e.scope ? "Dropbox sign-in expired." : e.scope ? "Dropbox needs permission to read files. Disconnect and connect again." : e.message;
     status.text = navigator.onLine ? "Sync problem" : "Offline; changes are kept on this phone";
-  } finally { busy = false; notify(); }
+  } finally {
+    busy = false; notify();
+    if (again) { again = false; setTimeout(() => void syncNow(), 500); }
+  }
 }
 
 /** Called after every save: sync a few seconds after the last change. */

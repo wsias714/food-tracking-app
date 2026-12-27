@@ -222,8 +222,8 @@ let state = loadAll();
 let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
+  state.meta.changedAt = new Date().toISOString();   // stamped now: a sync may save first and drop this timer
   saveTimer = setTimeout(() => {
-    state.meta.changedAt = new Date().toISOString();
     for (const k in KEYS) {
       if (state[k] !== null && state[k] !== undefined) {
         localStorage.setItem(KEYS[k], JSON.stringify(state[k]));
