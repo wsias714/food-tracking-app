@@ -9,7 +9,7 @@ test("food logged while the sync waits on a backup is kept", async () => {
   Object.assign(globalThis, {
     localStorage: { getItem: (k) => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; }, removeItem: (k) => { delete saved[k]; } },
     window: { addEventListener() {}, dispatchEvent() {} }, document: { addEventListener() {} },
-    state: snap("2026-11-01T10:00:00Z", ["e1"]), uiState: {}, saveNow() {}, render() {},
+    state: snap("2026-11-01T10:00:00Z", ["e1"]), uiState: {}, saveNow() {}, render() {}, editing: () => false,
     fetch: async (url, opts) => {
       const arg = JSON.parse(opts.headers?.["Dropbox-API-Arg"] || "null");
       if (url.endsWith("/oauth2/token")) return Response.json({ access_token: "t", expires_in: 3600 });

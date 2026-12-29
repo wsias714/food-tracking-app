@@ -1,6 +1,6 @@
 // Keeps Berry's data in Dropbox Apps/Berry_app/data.json. localStorage stays the working copy (Berry works offline);
 // this module merges with the Dropbox copy on open, on return to the app and a few seconds after each change.
-// Runs as a module and talks to the app through its globals (state, saveNow, render, uiState).
+// Runs as a module and talks to the app through its globals (state, saveNow, render, uiState, editing).
 import { connected, read, write, list, remove, disconnect, startAuth } from "./dropbox.js";
 import { merge, restore, addBack, snapshot } from "./merge.js";
 
@@ -44,7 +44,7 @@ export async function syncNow() {
       // Merge only after the backup's wait on Dropbox, so anything logged during it is kept.
       const next = remote ? merge(mine(), theirs) : mine();
       const changed = !same(next, mine());
-      if (changed) { adopt(next); if (!uiState.sheet) render(); }
+      if (changed) { adopt(next); if (!uiState.sheet && !editing()) render(); }   // a redraw erases what is being typed
       if (!remote || !same(next, JSON.parse(remote.text))) {
         try { await write(FILE, JSON.stringify(next), remote ? remote.rev : null); } catch (e) { if (e.conflict && attempt < 2) continue; throw e; }
       }

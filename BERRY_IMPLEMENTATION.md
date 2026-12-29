@@ -12,8 +12,7 @@ same architecture (single-file HTML PWA, localStorage, GitHub Pages), different 
 All HTML, CSS, and JS inline. React via CDN is NOT used; write vanilla JS (or preact via CDN
 ONLY if genuinely needed — prefer vanilla). No external APIs. No accounts. Works offline.
 
-An interactive JSX mockup (`berry-food-tracker-mockup-v2.jsx`) defines the approved look and
-interaction patterns. Match it visually.
+The approved look and interaction patterns are the ones below (the July JSX mock-up was removed 12-29).
 
 ## 1. Design tokens (exact)
 

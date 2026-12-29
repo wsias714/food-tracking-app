@@ -223,15 +223,15 @@ let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
   state.meta.changedAt = new Date().toISOString();   // stamped now: a sync may save first and drop this timer
-  saveTimer = setTimeout(() => {
-    for (const k in KEYS) {
-      if (state[k] !== null && state[k] !== undefined) {
-        localStorage.setItem(KEYS[k], JSON.stringify(state[k]));
-      }
-    }
-    if (window.berrySync) window.berrySync.kick();
-  }, 300);
+  saveTimer = setTimeout(saveAndSync, 300);
 }
+function saveAndSync() {
+  saveNow();
+  if (window.berrySync) window.berrySync.kick();
+}
+// The phone may close the app right after a tap: write what is still waiting before it is hidden.
+const flushSave = () => { if (saveTimer) saveAndSync(); };
+window.addEventListener('pagehide', flushSave);
 
 /* Deleted records are kept as tombstones (with the record itself) so Dropbox sync cannot bring them back and
    History can restore them. Tombstones older than 180 days are dropped by the merge. */
@@ -240,11 +240,15 @@ function tombstone(kind, item, day) {
   state.meta.tomb[item.id] = { at: new Date().toISOString(), kind, day: day || null, item };
 }
 function saveNow() {
-  clearTimeout(saveTimer);
-  for (const k in KEYS) {
-    if (state[k] !== null && state[k] !== undefined) {
-      localStorage.setItem(KEYS[k], JSON.stringify(state[k]));
+  clearTimeout(saveTimer); saveTimer = null;
+  try {
+    for (const k in KEYS) {
+      if (state[k] !== null && state[k] !== undefined) {
+        localStorage.setItem(KEYS[k], JSON.stringify(state[k]));
+      }
     }
+  } catch (e) {   // storage full: say so, and go on, so the change still reaches Dropbox
+    showToast('Phone storage is full: not saved on this phone');
   }
 }
 
@@ -385,9 +389,26 @@ function showToast(msg) {
   setTimeout(() => { if (host.contains(t)) host.removeChild(t); }, 1600);
 }
 
+let shownDay = null;   // the day on screen: an app left open overnight must not log to yesterday
+/** Something typed on a screen (not in a sheet) that a redraw would erase. */
+function editing() {
+  const a = document.activeElement;
+  return !!(a && a.matches && a.matches('input, select, textarea'))
+    || [...document.querySelectorAll('.screen input')].some((i) => i.value !== i.defaultValue);
+}
+function checkDay() {
+  if (!state.profile || shownDay === todayKey() || uiState.sheet || editing()) return;
+  uiState.expandedEntry = null; histMonth = null;
+  render();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDay(); else flushSave(); });
+setInterval(checkDay, 60000);
+
 function render() {
   const root = $('#app');
+  const toasts = $('.toast-host');   // most taps show a message and redraw at once: keep it on screen
   root.innerHTML = '';
+  shownDay = todayKey();
 
   if (!state.profile) {
     root.appendChild(SetupWizard());
@@ -403,7 +424,7 @@ function render() {
   else if (route.tab === 'settings') screenHost.appendChild(SettingsScreen());
 
   root.appendChild(screenHost);
-  root.appendChild(el('div', { class: 'toast-host' }));
+  root.appendChild(toasts || el('div', { class: 'toast-host' }));
   root.appendChild(TabBar());
 
   if (uiState.sheet) root.appendChild(uiState.sheet());
@@ -476,7 +497,7 @@ function TodayScreen() {
       el('div', { style: { fontSize: '12px', color: 'var(--ink-soft)', marginTop: '2px' } }, d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }))
     ),
     el('button', { title: 'History', style: { width:'34px', height:'34px', borderRadius:'12px', border:'1px solid var(--line)', background:'var(--card)', cursor:'pointer', fontSize:'15px', color:'var(--berry)' },
-      onClick: () => { route.view = 'history'; uiState.selDay = null; render(); } }, '▦')
+      onClick: () => { route.view = 'history'; uiState.selDay = null; histMonth = null; render(); } }, '▦')
   );
   wrap.appendChild(header);
   wrap.appendChild(ringSVG(totals.cals, effTarget, remaining, over, actKcal));
@@ -951,7 +972,7 @@ function HistoryScreen() {
       const what = t.kind === 'entry' ? 'Logged ' + t.item.name : t.kind === 'activity' ? 'Activity ' + t.item.label : (t.kind === 'meal' ? 'Meal ' : 'Fridge ') + t.item.name;
       delCard.appendChild(el('div', { style:{display:'flex', justifyContent:'space-between', alignItems:'center', gap:'8px', padding:'9px 10px', borderTop: i?'1px solid var(--line)':'none'} },
         el('div', { style:{fontSize:'13px'} }, what, el('div', { style:{fontSize:'10.5px', color:'var(--ink-soft)', marginTop:'2px'} },
-          (t.day ? t.day + ' · ' : '') + 'deleted ' + t.at.slice(0, 10))),
+          (t.day ? t.day + ' · ' : '') + 'deleted ' + todayKey(new Date(t.at)))),
         el('button', { class:'chip', onClick: () => {
           if (window.berrySync && window.berrySync.restore(state, id)) { save(); showToast('Restored'); render(); }
         } }, 'Restore')));
@@ -1349,7 +1370,9 @@ function MovementCard() {
 
   function addActivity(type, opts) {
     const kcal = activityKcal(type, opts);
-    dayLog.activities.push({ id: uid('a'), type, label: opts.label, minutes: opts.minutes, miles: opts.miles, kcal });
+    // looked up at the tap: a sync replaces these objects, and the screen may be from yesterday
+    const k = todayKey(), dl = state.log[k] || (state.log[k] = { entries: [] });
+    (dl.activities = dl.activities || []).push({ id: uid('a'), type, label: opts.label, minutes: opts.minutes, miles: opts.miles, kcal });
     save(); showToast('Activity logged'); render();
   }
 
@@ -1365,7 +1388,8 @@ function MovementCard() {
     const list = el('div', { style:{marginTop:'8px'} });
     dayLog.activities.forEach((a,i) => {
       list.appendChild(el('div', { style:{display:'flex', justifyContent:'space-between', alignItems:'center', padding:'8px 4px', borderTop: i?'1px solid var(--line)':'none'}, onClick: () => {
-        tombstone('activity', a, key); dayLog.activities.splice(i,1); save(); render();
+        const dl = state.log[key];
+        tombstone('activity', a, key); if (dl && dl.activities) dl.activities = dl.activities.filter(x => x.id !== a.id); save(); render();
       } },
         el('div', { style:{fontSize:'13px'} }, a.label),
         el('span', { class:'mono', style:{fontSize:'12px', color:'var(--ink-soft)'} }, a.kcal)
@@ -1471,7 +1495,11 @@ function IronEnergyCard() {
   );
   ['low','ok','good'].forEach((lbl, i) => {
     row.appendChild(el('button', { style:{border: `1px solid ${currentVal===i+1?'var(--iron)':'var(--line)'}`, background: currentVal===i+1?'#EBDCE8':'#fff', color:'var(--ink)', borderRadius:'10px', padding:'6px 11px', fontSize:'11.5px', cursor:'pointer'},
-      onClick: () => { if (which==='AM') dl.energyAM = i+1; else dl.energyPM = i+1; save(); showToast('Energy logged'); render(); } }, lbl));
+      onClick: () => {
+        const k = todayKey();
+        if (k !== key) { render(); return; }   // yesterday's question: ask today's instead
+        const now = state.log[k] || (state.log[k] = { entries: [] });
+        if (which==='AM') now.energyAM = i+1; else now.energyPM = i+1; save(); showToast('Energy logged'); render(); } }, lbl));
   });
   card.appendChild(row);
 
@@ -1574,7 +1602,7 @@ function SettingsScreen() {
   wrap.appendChild(SectionLabel('Backup & sync'));
   wrap.appendChild(DropboxCard());
   wrap.appendChild(el('button', { class:'chip', style:{width:'100%', marginBottom:'8px'}, onClick: exportBackup }, 'Export backup file'));
-  wrap.appendChild(el('button', { class:'chip', style:{width:'100%', marginBottom:'8px'}, onClick: () => { route.view = 'history'; uiState.selDay = null; render(); } }, 'History & recently deleted'));
+  wrap.appendChild(el('button', { class:'chip', style:{width:'100%', marginBottom:'8px'}, onClick: () => { route.view = 'history'; uiState.selDay = null; histMonth = null; render(); } }, 'History & recently deleted'));
 
   wrap.appendChild(SectionLabel('Feedback'));
   wrap.appendChild(el('button', { class:'chip', style:{width:'100%'}, onClick: () => { if (window.berryFeedback) window.berryFeedback.open(); } }, 'Send feedback'));
